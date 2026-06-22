@@ -33,9 +33,19 @@ class BongoIndicator extends PanelMenu.Button {
         return Gio.File.new_for_path(`${this._extPath}/icons/${name}.svg`);
     }
 
+    _playMeow() {
+        try {
+            Gio.Subprocess.new(
+                ['paplay', `${this._extPath}/sounds/meow.wav`],
+                Gio.SubprocessFlags.NONE
+            );
+        } catch (_) {}
+    }
+
     upsert(sessionData) {
         const {session_id, state, cwd, terminal_pid = 0, ts = 0} = sessionData;
         const existing = this._sessions.get(session_id);
+        const prevState = existing?.state;
         if (existing) {
             existing.state = state;
             existing.cwd = cwd;
@@ -50,6 +60,8 @@ class BongoIndicator extends PanelMenu.Button {
             this._box.add_child(icon);
             this._sessions.set(session_id, {state, cwd, terminal_pid, ts, icon});
         }
+        if (state === 'done' && prevState && prevState !== 'done')
+            this._playMeow();
         this._rebuildMenu();
         this.visible = true;
         this._syncAnimation();
