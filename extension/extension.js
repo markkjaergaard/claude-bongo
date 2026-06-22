@@ -138,6 +138,7 @@ export default class ClaudeBongoExtension extends Extension {
     enable() {
         this._monitor = null;
         this._debounce = new Map();
+        this._pruneTimer = null;
 
         const dir = Gio.File.new_for_path(SESSIONS_DIR);
         try {
@@ -154,9 +155,19 @@ export default class ClaudeBongoExtension extends Extension {
 
         this._monitor = dir.monitor_directory(Gio.FileMonitorFlags.NONE, null);
         this._monitor.connect('changed', this._onChanged.bind(this));
+
+        // Periodic prune catches sessions whose terminal closed without firing SessionEnd
+        this._pruneTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+            this._pruneStale();
+            return GLib.SOURCE_CONTINUE;
+        });
     }
 
     disable() {
+        if (this._pruneTimer) {
+            GLib.source_remove(this._pruneTimer);
+            this._pruneTimer = null;
+        }
         if (this._monitor) {
             this._monitor.cancel();
             this._monitor = null;
@@ -238,6 +249,11 @@ export default class ClaudeBongoExtension extends Extension {
         }
     }
 
+    _processRunning(pid) {
+        if (!pid) return true;
+        return Gio.File.new_for_path(`/proc/${pid}`).query_exists(null);
+    }
+
     _pruneStale() {
         const now = Math.floor(GLib.get_real_time() / 1_000_000);
         const dir = Gio.File.new_for_path(SESSIONS_DIR);
@@ -253,8 +269,15 @@ export default class ClaudeBongoExtension extends Extension {
                 if (!name.endsWith('.json')) continue;
                 const f = dir.get_child(name);
                 const data = this._readSession(f);
-                if (data?.ts && (now - data.ts) > STALE_SECS)
+                if (!data) continue;
+                const stale = data.ts && (now - data.ts) > STALE_SECS;
+                const dead = data.terminal_pid && !this._processRunning(data.terminal_pid);
+                if (stale || dead) {
+                    const sessionId = name.slice(0, -5);
+                    console.log(`Claude Bongo: pruning session ${sessionId} (stale=${stale} dead=${dead})`);
                     try { f.delete(null); } catch (_) {}
+                    this._indicator?.remove(sessionId);
+                }
             }
             iter.close(null);
         } catch (_) {}

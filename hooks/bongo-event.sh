@@ -48,7 +48,7 @@ fi
 # Walk the process tree to find the terminal emulator's PID.
 # Ancestry is typically: terminal -> bash -> node (claude) -> bash -> this script.
 # The extension uses this PID to raise the exact window via the Mutter Meta API.
-KNOWN_TERMS='gnome-terminal-server|gnome-terminal|kgx|konsole|alacritty|kitty|wezterm|foot|xterm|ptyxis|blackbox|tilix|xfce4-terminal'
+KNOWN_TERMS='gnome-terminal-server|gnome-terminal|kgx|konsole|alacritty|kitty|wezterm|foot|xterm|ptyxis|blackbox|tilix|xfce4-terminal|ghostty'
 TERM_PID=""
 _cur=$$
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
