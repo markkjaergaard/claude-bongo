@@ -3,5 +3,5 @@
   "description": "Animated bongo cat in the top bar for each active Claude Code session",
   "uuid": "claude-bongo",
   "version": 1,
-  "shell-version": ["45", "46", "47", "48"]
+  "shell-version": ["45", "46", "47", "48", "49", "50"]
 }
