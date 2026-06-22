@@ -9,7 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const SESSIONS_DIR = `${GLib.get_home_dir()}/.local/share/claude-bongo/sessions`;
 const STALE_SECS = 6 * 60 * 60;
-const ANIM_MS = 300;
+const ANIM_MS = 180;
 
 const BongoIndicator = GObject.registerClass(
 class BongoIndicator extends PanelMenu.Button {
@@ -34,12 +34,13 @@ class BongoIndicator extends PanelMenu.Button {
     }
 
     upsert(sessionData) {
-        const {session_id, state, cwd, terminal_pid = 0} = sessionData;
+        const {session_id, state, cwd, terminal_pid = 0, ts = 0} = sessionData;
         const existing = this._sessions.get(session_id);
         if (existing) {
             existing.state = state;
             existing.cwd = cwd;
             existing.terminal_pid = terminal_pid;
+            existing.ts = ts;
             existing.icon.gicon = new Gio.FileIcon({file: this._iconFile(state)});
         } else {
             const icon = new St.Icon({
@@ -47,7 +48,7 @@ class BongoIndicator extends PanelMenu.Button {
                 style_class: 'bongo-cat-icon',
             });
             this._box.add_child(icon);
-            this._sessions.set(session_id, {state, cwd, terminal_pid, icon});
+            this._sessions.set(session_id, {state, cwd, terminal_pid, ts, icon});
         }
         this._rebuildMenu();
         this.visible = true;
@@ -64,19 +65,32 @@ class BongoIndicator extends PanelMenu.Button {
         this._syncAnimation();
     }
 
+    _relativeTime(ts) {
+        if (!ts) return '';
+        const secs = Math.floor(GLib.get_real_time() / 1_000_000) - ts;
+        if (secs < 60) return `${secs}s`;
+        if (secs < 3600) return `${Math.floor(secs / 60)}m`;
+        if (secs < 86400) return `${Math.floor(secs / 3600)}h`;
+        return `${Math.floor(secs / 86400)}d`;
+    }
+
     _rebuildMenu() {
         this.menu.removeAll();
-        for (const [, s] of this._sessions) {
+        for (const [sessionId, s] of this._sessions) {
             const label = GLib.path_get_basename(s.cwd) || s.cwd || '(unknown)';
             const item = new PopupMenu.PopupMenuItem(label);
-            item.connect('activate', () => this._focusSession(s));
+            item.label.x_expand = true;
+            const timeLabel = new St.Label({
+                text: this._relativeTime(s.ts),
+                style_class: 'bongo-time-label',
+            });
+            item.add_child(timeLabel);
+            item.connect('activate', () => this._focusSession(sessionId, s));
             this.menu.addMenuItem(item);
         }
     }
 
-    _focusSession(session) {
-        // Use Mutter's Meta API to raise the terminal window by PID.
-        // This works natively on Wayland - no wmctrl needed.
+    _focusSession(sessionId, session) {
         const pid = session.terminal_pid || 0;
         if (pid) {
             const actor = global.get_window_actors().find(a =>
@@ -87,20 +101,11 @@ class BongoIndicator extends PanelMenu.Button {
                 return;
             }
         }
-        // Fallback: open a new terminal in the session's cwd.
-        const cwd = session.cwd || GLib.get_home_dir();
-        const quoted = GLib.shell_quote(cwd);
-        try {
-            Gio.Subprocess.new(
-                ['bash', '-c',
-                 `kgx --working-directory=${quoted} 2>/dev/null || ` +
-                 `gnome-terminal --working-directory=${quoted} 2>/dev/null || ` +
-                 `x-terminal-emulator`],
-                Gio.SubprocessFlags.NONE
-            );
-        } catch (e) {
-            console.error(`Claude Bongo: could not focus session: ${e.message}`);
-        }
+        // Window not found - session is dead, remove it
+        console.log(`Claude Bongo: session ${sessionId} window not found, removing`);
+        const f = Gio.File.new_for_path(`${SESSIONS_DIR}/${sessionId}.json`);
+        try { f.delete(null); } catch (_) {}
+        this.remove(sessionId);
     }
 
     _syncAnimation() {

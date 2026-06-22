@@ -1,4 +1,10 @@
 .bongo-cat-icon {
-    icon-size: 20px;
-    margin: 0 1px;
+    icon-size: 30px;
+    margin: 0 2px;
+}
+
+.bongo-time-label {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.8em;
+    margin-left: 12px;
 }
