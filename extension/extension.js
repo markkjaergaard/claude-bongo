@@ -34,12 +34,13 @@ class BongoIndicator extends PanelMenu.Button {
     }
 
     _playMeow() {
-        try {
-            Gio.Subprocess.new(
-                ['paplay', `${this._extPath}/sounds/meow.wav`],
-                Gio.SubprocessFlags.NONE
-            );
-        } catch (_) {}
+        const f = `${this._extPath}/sounds/meow.wav`;
+        for (const cmd of [['pw-play', f], ['aplay', f]]) {
+            try {
+                Gio.Subprocess.new(cmd, Gio.SubprocessFlags.NONE);
+                return;
+            } catch (_) {}
+        }
     }
 
     upsert(sessionData) {
