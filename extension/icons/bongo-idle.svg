@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="currentColor">
+  <!-- Left ear -->
+  <polygon points="28,22 18,4 40,16"/>
+  <!-- Right ear -->
+  <polygon points="72,22 82,4 60,16"/>
+  <!-- Head -->
+  <circle cx="50" cy="34" r="20"/>
+  <!-- Body -->
+  <rect x="38" y="53" width="24" height="16" rx="6"/>
+  <!-- Left arm: resting down toward left drum -->
+  <path d="M40,62 L25,76" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+  <!-- Right arm: resting down toward right drum -->
+  <path d="M60,62 L75,76" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+  <!-- Left drum -->
+  <ellipse cx="24" cy="83" rx="16" ry="8"/>
+  <!-- Right drum -->
+  <ellipse cx="76" cy="83" rx="16" ry="8"/>
+</svg>
