@@ -199,7 +199,9 @@ export default class ClaudeBongoExtension extends Extension {
                 const f = dir.get_child(name);
                 const data = this._readSession(f);
                 if (!data) continue;
-                if (data.ts && (now - data.ts) > STALE_SECS) {
+                const stale = data.ts && (now - data.ts) > STALE_SECS;
+                const dead = data.terminal_pid && !this._processRunning(data.terminal_pid);
+                if (stale || dead) {
                     try { f.delete(null); } catch (_) {}
                     continue;
                 }
