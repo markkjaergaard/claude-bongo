@@ -34,11 +34,12 @@ class BongoIndicator extends PanelMenu.Button {
     }
 
     upsert(sessionData) {
-        const {session_id, state, cwd} = sessionData;
+        const {session_id, state, cwd, terminal_pid = 0} = sessionData;
         const existing = this._sessions.get(session_id);
         if (existing) {
             existing.state = state;
             existing.cwd = cwd;
+            existing.terminal_pid = terminal_pid;
             existing.icon.gicon = new Gio.FileIcon({file: this._iconFile(state)});
         } else {
             const icon = new St.Icon({
@@ -46,7 +47,7 @@ class BongoIndicator extends PanelMenu.Button {
                 style_class: 'bongo-cat-icon',
             });
             this._box.add_child(icon);
-            this._sessions.set(session_id, {state, cwd, icon});
+            this._sessions.set(session_id, {state, cwd, terminal_pid, icon});
         }
         this._rebuildMenu();
         this.visible = true;
@@ -67,7 +68,38 @@ class BongoIndicator extends PanelMenu.Button {
         this.menu.removeAll();
         for (const [, s] of this._sessions) {
             const label = GLib.path_get_basename(s.cwd) || s.cwd || '(unknown)';
-            this.menu.addMenuItem(new PopupMenu.PopupMenuItem(label));
+            const item = new PopupMenu.PopupMenuItem(label);
+            item.connect('activate', () => this._focusSession(s));
+            this.menu.addMenuItem(item);
+        }
+    }
+
+    _focusSession(session) {
+        // Use Mutter's Meta API to raise the terminal window by PID.
+        // This works natively on Wayland - no wmctrl needed.
+        const pid = session.terminal_pid || 0;
+        if (pid) {
+            const actor = global.get_window_actors().find(a =>
+                a.meta_window?.get_pid() === pid
+            );
+            if (actor) {
+                actor.meta_window.activate(global.get_current_time());
+                return;
+            }
+        }
+        // Fallback: open a new terminal in the session's cwd.
+        const cwd = session.cwd || GLib.get_home_dir();
+        const quoted = GLib.shell_quote(cwd);
+        try {
+            Gio.Subprocess.new(
+                ['bash', '-c',
+                 `kgx --working-directory=${quoted} 2>/dev/null || ` +
+                 `gnome-terminal --working-directory=${quoted} 2>/dev/null || ` +
+                 `x-terminal-emulator`],
+                Gio.SubprocessFlags.NONE
+            );
+        } catch (e) {
+            console.error(`Claude Bongo: could not focus session: ${e.message}`);
         }
     }
 
